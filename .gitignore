@@ -3,3 +3,4 @@ custom_props_index.json
 __pycache__/
 *.pyc
 .vs/
+test/

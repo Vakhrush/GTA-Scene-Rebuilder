@@ -1078,35 +1078,42 @@ class GTA_SCENE_REBUILDER_OT_find_missing_props(bpy.types.Operator):
 class GTA_SCENE_REBUILDER_OT_show_non_linked_props(bpy.types.Operator):
     bl_idname = "gta_scene_rebuilder.show_non_linked_props"
     bl_label = "Show Non-Linked Props"
-    bl_description = "List YTYP entities that have no linked object"
+    bl_description = "List YTYP archetypes without assets and entities without linked objects"
     bl_options = {"REGISTER"}
 
     def execute(self, context):
         scene = context.scene
-        non_linked = []
+        non_linked_archetypes = []
+        non_linked_entities = []
 
-        for ytyp in scene.ytyps:
-            for archetype in ytyp.archetypes:
-                for entity in archetype.entities:
+        for ytyp_index, ytyp in enumerate(scene.ytyps):
+            for archetype_index, archetype in enumerate(ytyp.archetypes):
+                location = f"YTYP [{ytyp_index}] {ytyp.name}, Archetype [{archetype_index}] {archetype.name}"
+                if archetype.asset is None:
+                    non_linked_archetypes.append(location)
+
+                for entity_index, entity in enumerate(archetype.entities):
                     if entity.linked_object is None:
-                        non_linked.append(entity.archetype_name)
+                        non_linked_entities.append(
+                            f"{location}, Entity [{entity_index}] {entity.archetype_name}"
+                        )
 
         print("=== Non-Linked Props ===")
 
-        if not non_linked:
-            print("No non-linked entities found.")
-            print("")
-            print(f"Non-linked entities: 0")
-            return {"FINISHED"}
-
-        for archetype_name in non_linked:
-            print(archetype_name)
+        print("Archetypes without assets (asset is None):")
+        for location in non_linked_archetypes:
+            print(location)
+        print(f"Non-linked archetypes: {len(non_linked_archetypes)}")
 
         print("")
-        print(f"Non-linked entities: {len(non_linked)}")
+        print("Entities without linked objects (linked_object is None):")
+        for location in non_linked_entities:
+            print(location)
+        print(f"Non-linked entities: {len(non_linked_entities)}")
         self.report(
             {'INFO'},
-            f"Found {len(non_linked)} non-linked entities. See console for details."
+            f"Found {len(non_linked_archetypes)} archetypes without assets and "
+            f"{len(non_linked_entities)} entities without linked objects. See console for details."
         )
 
         return {"FINISHED"}
