@@ -10,6 +10,41 @@ Designed for workflows using Sollumz.
 
 ## Features
 
+### Open .rpf (1.4.0)
+
+Open a GTA V Legacy interior on Windows. Enable Sollumz with native szio
+support and set the CodeWalker directory containing CodeWalker.Core.dll and
+SharpDX.Mathematics.dll in **Preferences → Add-ons → GTA Scene Rebuilder**.
+Check the GTA V Legacy path. By default, imports go to Project directory.
+Disable **Save RPF projects in a separate folder** to create each import
+folder beside the current .blend. Save the .blend first in this mode.
+The add-on uses the local Windows PowerShell and CodeWalker installation.
+
+1. Select **Open .rpf** and pick the archive.
+2. If multiple MLOs are found, choose which ones to build. Each MLO must
+   have an identifiable YBN. Each selection produces its own project.
+3. Blender builds the projects in separate background sessions. Esc stops
+   the current operation. Completed projects and partial files remain on disk.
+4. The first result opens by default. Save any changes when Blender asks.
+   Local MLO coordinates are the default. World placement requires one
+   matching YMAP instance.
+
+Archive models take precedence over custom props and the GTA asset library.
+These fallback libraries use the existing indexes. No indexes are rebuilt.
+Name resolution uses JOAAT on file names, document values and library names.
+Ambiguous and missing hashes stay visible in the report. A missing timecycle
+name does not block scene assembly.
+
+Keep each MLO folder together with its source directory. Textures extracted
+from YTDs use relative paths. The importer preserves binary sources, creates
+filtered YTYP XML, and tries to import referenced YCDs as CodeWalker XML.
+Imported clips may still need target bindings. The project report is saved
+in reports/import.json. The log is in reports/import.log. The parent folder
+contains the list of generated scenes in results.json.
+
+The report distinguishes missing entities, archetypes without assets,
+unresolved hashes and missing images. Check these before exporting.
+
 ### Rebuild Scene
 
 Rebuilds entity placement using existing props in the scene.
@@ -76,11 +111,25 @@ collections.
 
 Moves unused Sollumz props into the "Hidden props" collection and hides the collection from viewport and render.
 
-### Diagnostics
+### Analysis and recovery in 1.3.1
 
-* Show Non-Linked Props button
-* Missing entity reporting
-* Console diagnostics and execution profiling
+Choose All YTYPs, Active YTYP, Active MLO, Active room or Selected entities.
+Selection follows the Sollumz Entities list. The scope applies to analysis,
+rebuilding and Find Missing Props. The visibility tools and Show Non-Linked
+Props always inspect the entire scene.
+
+Run **Analyze Scene** to preview Rebuild Props without changing objects or
+bindings. Source counts refer to entities. Library availability is estimated
+from the indexes and file existence. An actual import can still fail.
+The panel shows the latest report and can copy all unique missing names.
+
+When several entities share an object, an owner outside the scope keeps it.
+Otherwise the first owner in scene order keeps it. Rebuilding assigns free
+instances or copies the hierarchy for the other owners inside the scope.
+
+Press **Esc** to stop after the current step. A single file import can take
+time. Completed changes remain in the scene and can be undone with Ctrl+Z.
+Enable Debug Mode in add-on preferences for detailed console output.
 
 ### Find Missing Props Here...
 
@@ -104,6 +153,12 @@ Moves unused Sollumz props into the "Hidden props" collection and hides the coll
 6. Enable GTA Scene Rebuilder.
 
 ## Setup
+
+Use Check and Build to create a missing index or check an existing one.
+The check compares source paths, sizes and modification times. Rebuild legacy
+indexes once to enable full checks. Rebuilding replaces the JSON only after
+the new index has been written. The add-on caches parsed indexes until the
+path, size or modification time changes.
 
 ### GTA Asset Library
 
