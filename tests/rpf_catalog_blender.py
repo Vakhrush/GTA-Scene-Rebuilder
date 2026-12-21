@@ -52,15 +52,102 @@ with tempfile.TemporaryDirectory() as folder:
         raise AssertionError("unsafe filename")
 addon.register()
 import bpy
+import json
+from types import SimpleNamespace
+
+
+class ReportBox:
+    def row(self, **kwargs):
+        return self
+
+    def prop(self, *args, **kwargs):
+        pass
+
+    def __init__(self):
+        self.lines = []
+
+    def box(self):
+        return self
+
+    def label(self, text, **kwargs):
+        self.lines.append(text)
+
+    def operator(self, name, **kwargs):
+        self.lines.append(name)
+        return SimpleNamespace()
+
+
+info = dict(counts=dict(entities=608, linked_entities=601, rooms=4, portals=12, entity_sets=3),
+            sources=dict(Archive=433, Custom=141, GTA=27), animations=[], warnings=[], resolved={},
+            non_linked_archetypes=[], non_linked_entities=[{}]*7, textures_found=41,
+            missing_textures=[], unknown={})
+assert not bpy.context.window_manager.gsr_show_rpf_report
+bpy.context.window_manager.gsr_show_rpf_report = True
+for missing in (7, 0):
+    info["counts"]["linked_entities"] = 608 - missing
+    info["non_linked_entities"] = [{}] * missing
+    box = ReportBox()
+    addon.ui.draw(box, SimpleNamespace(window_manager=bpy.context.window_manager,
+                                       scene={"gsr_import": json.dumps(info)}))
+    assert ("Unlinked entities 7" in box.lines) == bool(missing)
+    assert ("gta_scene_rebuilder.copy_rpf_issues" in box.lines) == bool(missing)
+    assert "Textures 41" in box.lines and not any(" 0" in line for line in box.lines)
+    bpy.context.window_manager.gsr_show_rpf_report = False
+    collapsed = ReportBox()
+    addon.ui.draw(collapsed, SimpleNamespace(window_manager=bpy.context.window_manager,
+                                             scene={"gsr_import": json.dumps(info)}))
+    assert collapsed.lines == ["gta_scene_rebuilder.close_report"]
+    bpy.context.window_manager.gsr_show_rpf_report = True
 wm = bpy.context.window_manager
+unknown = {}
+for file in ("first.ytyp", "second.ytyp", "first.ytyp"):
+    addon.ui.merge_unknown(unknown, {"hash_11111111": dict(
+        fields=[file + " / timecycleName"], candidates=[file])})
+assert len(unknown["hash_11111111"]["candidates"]) == 2
+assert len(unknown["hash_11111111"]["fields"]) == 2
+for n, field in enumerate(("props.ytyp / assetName", "_manifest.ymf / Item", "fan.ycd / Hash")):
+    addon.ui.merge_unknown(unknown, {str(n): dict(fields=[field])})
+assert [v["priority"] for v in unknown.values()] == ["High", "High", "Medium", "Info"]
+box = ReportBox()
+addon.ui.draw_hashes(box, SimpleNamespace(window_manager=wm, region=SimpleNamespace(width=600),
+                                          preferences=bpy.context.preferences), unknown)
+assert "first.ytyp / timecycleName" in box.lines and "second.ytyp / timecycleName" in box.lines
+assert "fan.ycd / Hash" not in box.lines and box.lines.count("hash_11111111") == 1
+with tempfile.TemporaryDirectory() as tmp:
+    folders = [Path(tmp) / f"MLO-{i}" for i in range(2)]
+    for i, path in enumerate(folders):
+        (path / "reports").mkdir(parents=True)
+        legacy = dict(archive="test.rpf", unknown={"hash_A": {"fields": [f"{i}.ytyp / timecycleName"]}})
+        (path / "reports/import.json").write_text(json.dumps(legacy), encoding="utf8")
+    raw = json.dumps(dict(legacy, folders=list(map(str, folders))))
+    recovered = addon.ui.report_for_display(raw)["unknown"]["hash_A"]
+    assert set(recovered["fields"]) == {"0.ytyp / timecycleName", "1.ytyp / timecycleName"}
+    assert recovered["category"] == "Timecycles"
+print("CHECK hash priorities, merged sources, UI and legacy recovery passed")
 wm.gsr_interiors.add()
 wm.gsr_interiors.add()
 assert bpy.ops.gta_scene_rebuilder.toggle_interiors(select=False) == {"FINISHED"}
 assert not any(i.selected for i in wm.gsr_interiors)
 assert bpy.ops.gta_scene_rebuilder.toggle_interiors(select=True) == {"FINISHED"}
 assert all(i.selected for i in wm.gsr_interiors)
+entry_prefs = bpy.context.preferences.addons.new()
+entry_prefs.module = addon.__name__
+settings = entry_prefs.preferences
+assert settings.rpf_target == "CURRENT" and settings.project_location == "BLEND"
+assert not settings.rpf_separate_scenes
+settings.rpf_separate_scenes = True
+assert settings.rpf_separate_scenes and settings.rpf_target == "CURRENT"
+settings.project_location = "CUSTOM"
+assert settings.rpf_separate_folder and settings.rpf_target == "CURRENT"
+settings.rpf_target = "NEW"
+settings.rpf_separate_folder = False
+assert settings.project_location == "BLEND" and settings.rpf_target == "NEW"
+bpy.context.preferences.addons.remove(entry_prefs)
 addon.unregister()
 directory = addon.ui.pipeline.project_directory
+defaults = addon.preferences.GTA_SCENE_REBUILDER_AddonPreferences.__annotations__
+assert defaults["rpf_separate_folder"].keywords["default"] is False
+assert defaults["rpf_target"].keywords["default"] == "CURRENT"
 with tempfile.TemporaryDirectory() as folder:
     prefs = SimpleNamespace(rpf_separate_folder=True, rpf_projects=folder)
     assert directory(prefs) == Path(folder).resolve()
@@ -75,6 +162,7 @@ with tempfile.TemporaryDirectory() as folder:
         raise AssertionError("Unsaved project accepted")
     project = Path(folder) / "scene.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(project))
+    bpy.ops.wm.open_mainfile(filepath=str(project))
     assert directory(prefs).resolve() == project.parent.resolve()
 print("CHECK RPF output modes passed")
 print("CHECK catalog, aliases, entity sets, timecycles, collisions and UI passed")

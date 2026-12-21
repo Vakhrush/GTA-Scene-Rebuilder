@@ -155,6 +155,7 @@ def import_custom_prop(custom_prop_file_path, archetype_name, custom_props_colle
     if not file_path.is_file():
         return None
 
+    debug('imports', file_path)
     objects_before_import = set(bpy.data.objects)
 
     try:
@@ -163,8 +164,8 @@ def import_custom_prop(custom_prop_file_path, archetype_name, custom_props_colle
             files=[{"name": file_path.name}],
         )
     except Exception as error:
-        debug(f"CUSTOM PROP IMPORT ERROR: {file_path}")
-        debug(error)
+        debug("imports", f"CUSTOM PROP IMPORT ERROR: {file_path}")
+        debug("imports", error)
         return None
 
     imported_objects = [obj for obj in bpy.data.objects if obj not in objects_before_import]
@@ -211,5 +212,5 @@ def append_batch(path, records):
             target.objects = names.copy()
         return dict(zip(names, target.objects))
     except Exception as exc:
-        debug("Import failed", path, exc)
+        debug("imports", "Import failed", path, exc)
         return {}

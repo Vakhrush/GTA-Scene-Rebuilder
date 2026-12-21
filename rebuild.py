@@ -2,7 +2,7 @@ from collections import Counter, defaultdict
 import json
 from pathlib import Path
 
-from . import objects
+from . import objects, reports
 from .common import (debug, get_addon_preferences, get_blender_base_name,
                      get_joaat_hash, normalize_hash_value, prop_candidates)
 from .indexes import absolute, read_index, scan
@@ -93,7 +93,7 @@ def rebuild(job, context, mode, *, libraries=None):
                 arc.asset = obj
                 report["Restored assets"] += 1
             except (AttributeError, TypeError) as exc:
-                debug("Cannot assign asset", name, exc)
+                debug("links", "Cannot assign asset", name, exc)
                 report["Asset errors"] += 1
 
     total = sum(map(len, groups.values()))
@@ -123,7 +123,7 @@ def rebuild(job, context, mode, *, libraries=None):
                         collection = (objects.ensure_missing_props_collection(context) if folder_mode
                                       else objects.ensure_custom_props_collection(context))
                         template = objects.import_custom_prop(file, key, collection, context)
-            debug(key, source, len(group))
+            debug("links", key, source, len(group))
             if source == "Missing" or (not preview and template is None):
                 missing.add(names[group[0].as_pointer()])
                 report["Missing"] += len(group)
@@ -163,7 +163,8 @@ def rebuild(job, context, mode, *, libraries=None):
 
     wm.gsr_report = json.dumps(dict(title=mode, scope=scope, counts=report, missing=sorted(missing),
                                     warnings=warnings))
-    debug(wm.gsr_report)
+    reports.show("SCENE")
+    debug("reports", wm.gsr_report)
     if preview:
         return f"{len(entities)} entities, {len(conflicts)} conflicts, {report['Missing']} missing"
     return f"Linked {report['Linked']}, fixed {report['Conflicts fixed']}, missing {report['Missing']}"

@@ -1,18 +1,25 @@
-import bpy
+from collections import Counter
 
-from .common import debug, get_blender_base_name
+import bpy
+from . import reports
+
+from .common import notify, debug, get_blender_base_name
 from .objects import (PROPS_GTA_COLLECTION_NAME, ensure_hidden_props_collection,
                       find_layer_collection, get_object_hierarchy, hierarchy_is_sollumz,
                       hierarchy_uses_collection)
+
+last_report = None
+
 
 class GTA_SCENE_REBUILDER_OT_show_non_linked_props(bpy.types.Operator):
     bl_idname = "gta_scene_rebuilder.show_non_linked_props"
     bl_label = "Show Non-Linked Props"
     bl_description = "List YTYP archetypes without assets and entities without linked objects"
-    bl_options = {"REGISTER"}
 
     def execute(self, context):
+        global last_report
         scene = context.scene
+        assets, entities = Counter(), Counter()
         non_linked_archetypes = []
         non_linked_entities = []
 
@@ -20,10 +27,12 @@ class GTA_SCENE_REBUILDER_OT_show_non_linked_props(bpy.types.Operator):
             for archetype_index, archetype in enumerate(ytyp.archetypes):
                 location = f"YTYP [{ytyp_index}] {ytyp.name}, Archetype [{archetype_index}] {archetype.name}"
                 if archetype.asset is None:
+                    assets[archetype.name or "(unnamed)"] += 1
                     non_linked_archetypes.append(location)
 
                 for entity_index, entity in enumerate(archetype.entities):
                     if entity.linked_object is None:
+                        entities[entity.archetype_name or "(unnamed)"] += 1
                         non_linked_entities.append(
                             f"{location}, Entity [{entity_index}] {entity.archetype_name}"
                         )
@@ -40,11 +49,11 @@ class GTA_SCENE_REBUILDER_OT_show_non_linked_props(bpy.types.Operator):
         for location in non_linked_entities:
             print(location)
         print(f"Non-linked entities: {len(non_linked_entities)}")
-        self.report(
-            {'INFO'},
-            f"Found {len(non_linked_archetypes)} archetypes without assets and "
-            f"{len(non_linked_entities)} entities without linked objects. See console for details."
-        )
+        reports.show("LINKS")
+        last_report = (scene.session_uid, assets, entities,
+                       "\n".join(non_linked_archetypes + non_linked_entities))
+        if context.area:
+            context.area.tag_redraw()
 
         return {"FINISHED"}
 
@@ -121,11 +130,11 @@ class GTA_SCENE_REBUILDER_OT_hide_non_ytyp_props(bpy.types.Operator):
             # If any of these fail (older/newer Blender API), ignore and continue
             pass
 
-        debug(f"Hidden hierarchies: {hidden_hierarchies_count}")
-        debug(f"Moved objects: {moved_objects_count}")
-        debug(f"Hidden props collection objects: {len(hidden_props_collection.objects)}")
+        debug("visibility", f"Hidden hierarchies: {hidden_hierarchies_count}")
+        debug("visibility", f"Moved objects: {moved_objects_count}")
+        debug("visibility", f"Hidden props collection objects: {len(hidden_props_collection.objects)}")
 
-        self.report({"INFO"}, f"Hidden {hidden_hierarchies_count} non-YTYP hierarchies.")
+        notify(self, f"Hidden {hidden_hierarchies_count} non-YTYP hierarchies.")
         return {"FINISHED"}
 
 
@@ -196,9 +205,9 @@ class GTA_SCENE_REBUILDER_OT_hide_non_entities_props(bpy.types.Operator):
         except Exception:
             pass
 
-        debug(f"Hidden hierarchies: {hidden_hierarchies_count}")
-        debug(f"Moved objects: {moved_objects_count}")
-        debug(f"Hidden props collection objects: {len(hidden_props_collection.objects)}")
+        debug("visibility", f"Hidden hierarchies: {hidden_hierarchies_count}")
+        debug("visibility", f"Moved objects: {moved_objects_count}")
+        debug("visibility", f"Hidden props collection objects: {len(hidden_props_collection.objects)}")
 
-        self.report({"INFO"}, f"Hidden {hidden_hierarchies_count} non-entities hierarchies.")
+        notify(self, f"Hidden {hidden_hierarchies_count} non-entities hierarchies.")
         return {"FINISHED"}

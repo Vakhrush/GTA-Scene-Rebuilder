@@ -4,7 +4,7 @@ import traceback
 
 import bpy
 
-from .common import debug
+from .common import notify, debug
 
 active = None
 
@@ -74,7 +74,7 @@ class Job:
         except ValueError as exc:
             return self.finish(context, str(exc), True)
         except Exception as exc:
-            debug(traceback.format_exc())
+            debug("errors", traceback.format_exc())
             return self.finish(context, str(exc), True)
 
     def finish(self, context, message, stopped=False):
@@ -88,7 +88,10 @@ class Job:
         if stopped and self.changed:
             message += " · Ctrl+Z to undo completed changes"
         redraw(context)
-        self.report({"WARNING" if stopped else "INFO"}, message)
+        if stopped:
+            self.report({'WARNING'}, message)
+        else:
+            notify(self, message)
         # Blender only creates the undo step for FINISHED.
         return {"CANCELLED"} if stopped and not self.changed else {"FINISHED"}
 

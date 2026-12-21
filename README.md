@@ -12,20 +12,31 @@ Designed for workflows using Sollumz.
 
 ### Open .rpf (1.4.0)
 
-Open a GTA V Legacy interior on Windows. Enable Sollumz with native szio
+Open a GTA V Legacy interior or model library on Windows. Enable Sollumz with native szio
 support and set the CodeWalker directory containing CodeWalker.Core.dll and
 SharpDX.Mathematics.dll in **Preferences → Add-ons → GTA Scene Rebuilder**.
-Check the GTA V Legacy path. By default, imports go to Project directory.
-Disable **Save RPF projects in a separate folder** to create each import
-folder beside the current .blend. Save the .blend first in this mode.
+Check the GTA V Legacy path. By default, each import creates a new subfolder
+beside the saved .blend file. Save the .blend first or select **Separate Folder**
+and choose a project directory. **Current .blend File** adds the results to your
+open project. **New .blend File** keeps them in separate projects and optionally
+opens the first one. Both modes retain the generated files in the import folder.
 The add-on uses the local Windows PowerShell and CodeWalker installation.
 
 1. Select **Open .rpf** and pick the archive.
-2. If multiple MLOs are found, choose which ones to build. Each MLO must
-   have an identifiable YBN. Each selection produces its own project.
-3. Blender builds the projects in separate background sessions. Esc stops
+2. When there is no MLO, Blender imports YDR, YDD and YFT models into
+   a new collection in the chosen project. It arranges models on a grid
+   and keeps matching YFT and _hi.yft files together. The import folder
+   contains library.blend and a report listing any custom YDR replacements.
+   Keep the folder for external textures. Save the current scene to retain
+   the collection. If import fails, the reason appears below **Open .rpf**.
+3. If multiple MLOs are found, choose which ones to build. Each MLO must
+   have an identifiable YBN. By default, each interior gets its own collection
+   in the active scene. Enable **Open each MLO in a separate scene** under
+   **Current .blend File** to keep interiors in individual scenes instead.
+4. Blender builds the projects in separate background sessions. Esc stops
    the current operation. Completed projects and partial files remain on disk.
-4. The first result opens by default. Save any changes when Blender asks.
+5. In separate-scene mode, Blender switches to the first imported interior.
+   Use the scene selector to return to the original scene. Save to keep changes.
    Local MLO coordinates are the default. World placement requires one
    matching YMAP instance.
 
@@ -34,6 +45,12 @@ These fallback libraries use the existing indexes. No indexes are rebuilt.
 Name resolution uses JOAAT on file names, document values and library names.
 Ambiguous and missing hashes stay visible in the report. A missing timecycle
 name does not block scene assembly.
+
+The RPF Import Report groups unresolved hashes by priority. Asset names and
+timecycles appear first. Expand manifest dependencies, other references or
+animation metadata to inspect their source fields. A repeated hash appears
+once with all its source files. **Copy missing resources and hashes** includes
+the category, priority, fields and candidates even for collapsed groups.
 
 Keep each MLO folder together with its source directory. Textures extracted
 from YTDs use relative paths. The importer preserves binary sources, creates

@@ -59,10 +59,16 @@ def show_warning_popup(context, message):
 
 
 
-def debug(*args):
+def debug(category, *args):
     prefs = get_addon_preferences(bpy.context)
-    if prefs and prefs.enable_debug_output:
-        print("[GTA Scene Rebuilder]", *args)
+    if prefs and prefs.enable_debug_output and getattr(prefs, "debug_" + category, True):
+        print(f"[GTA Scene Rebuilder · {category}]", *args)
+
+
+def notify(operator, message):
+    prefs = get_addon_preferences(bpy.context)
+    if getattr(prefs, "notify_success", True):
+        operator.report({"INFO"}, message)
 
 
 CUSTOM_PROP_EXTENSIONS = (

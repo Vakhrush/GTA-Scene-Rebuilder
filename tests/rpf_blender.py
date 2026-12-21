@@ -19,8 +19,10 @@ config = SimpleNamespace(**{name: getattr(prefs, name) for name in
 for name, value in addon.preferences.GTA_SCENE_REBUILDER_AddonPreferences.__annotations__.items():
     if name.startswith("rpf_"):
         setattr(config, name, value.keywords["default"])
+config.rpf_separate_folder = True
 config.rpf_projects = folder
 config.rpf_open = False
+config.rpf_target = "NEW"
 
 
 def run(iterator):

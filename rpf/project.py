@@ -5,6 +5,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 from .catalog import HASH, key, safe
+from .hash_report import categorize
 
 
 def save(path, value):
@@ -98,5 +99,6 @@ def prepare(catalog, index, root, config):
                 if item.findtext(ref) and key(item.findtext(ref)) in plan["models"]:
                     plan["models"].setdefault(key(item.findtext(asset) or item.findtext("name")),
                                               plan["models"][key(item.findtext(ref))])
+    categorize(plan["unknown"])
     save(root / "cache/plan.json", plan)
     return plan

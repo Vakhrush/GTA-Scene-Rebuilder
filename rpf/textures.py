@@ -11,7 +11,7 @@ def restore_images(root, plan, mlo):
     for path in (root / "source/textures").rglob("*.dds"):
         by_name[path.name.casefold()].append(path)
     if plan["textures"]:
-        for entity in mlo.entities:
+        for entity in mlo.entities if mlo else ():
             dictionary = plan["dictionaries"].get(key(entity.archetype_name))
             obj = entity.linked_object
             if not obj or not dictionary:

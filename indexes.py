@@ -39,7 +39,7 @@ def read_index(prefs, custom):
         signature = path, stamp(path)
         cached = _CACHE.get(custom)
         if not cached or cached[0] != signature:
-            debug("Reading index", path)
+            debug("indexes", "Reading index", path)
             data = json.loads(path.read_text(encoding="utf-8"))
             metadata = data.pop("_metadata")
             data.pop("_hash_index", None)
@@ -62,7 +62,7 @@ def read_index(prefs, custom):
             return {}, {}, {}, "Library path changed"
         return records, hashes, metadata, ""
     except (OSError, KeyError, TypeError, AttributeError, ValueError) as exc:
-        debug("Cannot read index", path, exc)
+        debug("indexes", "Cannot read index", path, exc)
         return {}, {}, {}, "Missing or invalid index"
 
 

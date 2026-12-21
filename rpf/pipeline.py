@@ -1,5 +1,6 @@
 """Run CodeWalker and background Blender without blocking the viewport."""
 from pathlib import Path
+import json
 import os
 import subprocess
 import tempfile
@@ -18,6 +19,7 @@ def process(command, directory, progress, detail=None, span=0):
     log = directory / "reports/import.log"
     log.parent.mkdir(exist_ok=True)
     with log.open("ab") as out:
+        offset = out.tell()
         child = subprocess.Popen(command, stdout=out, stderr=subprocess.STDOUT,
                                  creationflags=subprocess.CREATE_NO_WINDOW)
         try:
@@ -43,8 +45,22 @@ def process(command, directory, progress, detail=None, span=0):
                 child.wait()
     if child.returncode:
         error = directory / "reports/error.txt"
-        reason = error.read_text(encoding="utf8").strip().splitlines()[-1] if error.exists() else "Import failed"
-        raise RuntimeError(f"{reason} · {log}")
+        reason = f"{progress[1]} failed (exit {child.returncode})"
+        if error.exists() and error.stat().st_size:
+            trace = error.read_text(encoding="utf8").strip().splitlines()
+            reason = next((line for line in reversed(trace) if line and not line[0].isspace()
+                           and "Error:" in line), trace[-1] if trace else reason)
+        elif log.exists():
+            with log.open("rb") as stream:
+                stream.seek(offset)
+                lines = stream.read().decode("utf8", errors="replace").splitlines()
+            if any("GTACrypto" in line for line in lines):
+                reason = "CodeWalker could not read the encrypted archive header. Check GTA V Legacy and CodeWalker compatibility"
+            else:
+                detail = next((line for line in lines if line.strip()
+                               and not line.startswith(("WARNING:", "Retrying RPF scan"))), "")
+                reason += " · " + detail[:240]
+        raise RuntimeError(f"{reason[:500]} · {log}")
 
 
 def command(config, job, extract=False):
@@ -67,7 +83,7 @@ def project_directory(prefs):
             raise ValueError("Choose a project directory in the RPF Import preferences.")
         return absolute(prefs.rpf_projects)
     if not bpy.data.is_saved or not bpy.data.filepath:
-        raise ValueError("Save the current .blend file or enable 'Save RPF projects in a separate folder' in the add-on preferences.")
+        raise ValueError("Save the current .blend file or select 'Separate Folder' in the RPF Import preferences.")
     return Path(bpy.data.filepath).parent
 
 
@@ -75,14 +91,20 @@ def scan(archive, prefs):
     output = project_directory(prefs)
     if not (absolute(prefs.rpf_codewalker) / "CodeWalker.Core.dll").is_file():
         raise ValueError("Check CodeWalker folder in preferences")
-    if archive.suffix.lower() != ".rpf" or not archive.is_file():
-        raise ValueError("Choose a GTA V Legacy RPF file")
+    if archive.suffix.lower() != ".rpf":
+        raise ValueError("Choose a GTA V Legacy .rpf file")
+    if not archive.is_file():
+        raise ValueError(f"Archive not found: {archive}")
+    if not archive.stat().st_size:
+        raise ValueError(f"The archive is empty: {archive}")
     output.mkdir(parents=True, exist_ok=True)
     root = Path(tempfile.mkdtemp(prefix=archive.parent.name[:32] + "-", dir=output))
     config = dict(archive=str(archive), cw=str(absolute(prefs.rpf_codewalker)),
                   game=str(absolute(prefs.rpf_game)) if prefs.rpf_game else "",
                   custom=prefs.rpf_custom, gta=prefs.rpf_gta, textures=prefs.rpf_textures,
-                  auto_open=prefs.rpf_open, world=prefs.rpf_world, animations_enabled=prefs.rpf_animations)
+                  current=prefs.rpf_target == "CURRENT", auto_open=prefs.rpf_open,
+                  separate_scenes=prefs.rpf_separate_scenes,
+                  world=prefs.rpf_world, animations_enabled=prefs.rpf_animations)
     config["paths"] = {field: str(absolute(getattr(prefs, field))) if getattr(prefs, field) else ""
                        for field in ("custom_props_path", "custom_props_index_file_path",
                                      "asset_library_path", "index_file_path")}
@@ -104,9 +126,33 @@ def scan(archive, prefs):
                 else:
                     extra.extend(record["object"] for record in records.values())
     catalog = Catalog(read(inventory), extra)
-    if not catalog.mlos:
-        raise ValueError(f"No MLO found. See {inventory}")
     return root, config, catalog
+
+
+def import_library(session, context, operator):
+    from .library import plan_library, append_library
+    root, config, catalog = session
+    plan_library(root, config, catalog)
+    job = root / "cache/plan.json"
+    yield from process(command(config, job, True), root, (0.16, "Extracting library models"))
+    args = [bpy.app.binary_path, "-b", "-Y", "--python-exit-code", "1",
+            "--python", str(HERE / "worker.py"), "--", str(job)]
+    yield from process(args, root, (0.28, "Starting Blender"), root / "cache/progress.txt", 0.7)
+    if config["current"]:
+        yield 0.99, "Adding collection to the current scene"
+        info, name = append_library(context.scene, root)
+        operator.changed = True
+    else:
+        info = read(root / "reports/import.json")
+        name = info["collection"]
+    context.window_manager.gsr_rpf_result = str(root / "library.blend")
+    context.window_manager.gsr_library_report = json.dumps(dict(
+        name=name, models=info["models"], replacements=len(info["substitutions"]),
+        warnings=len(info["warnings"]), missing=len(info["missing_textures"])))
+    summary = f"{name}: {info['models']} models"
+    if info["warnings"] or info["missing_textures"]:
+        operator.report({"WARNING"}, f"{summary}. See {root / 'reports/import.json'} for details.")
+    return summary
 
 
 def build(session, indices):

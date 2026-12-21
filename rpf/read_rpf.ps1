@@ -7,6 +7,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 [Reflection.Assembly]::LoadFrom((Join-Path $CodeWalker 'SharpDX.Mathematics.dll')) | Out-Null
 [Reflection.Assembly]::LoadFrom((Join-Path $CodeWalker 'CodeWalker.Core.dll')) | Out-Null
 
@@ -14,7 +15,8 @@ function Read-Archive {
     $rpf = [CodeWalker.GameFiles.RpfFile]::new($Archive, [IO.Path]::GetFileName($Archive))
     $errors = [Collections.Generic.List[string]]::new()
     $rpf.ScanStructure([Action[string]]{}, [Action[string]]{ param($msg) $errors.Add($msg) })
-    if ($errors.Count -or !$rpf.AllEntries) { throw "RPF scan failed: $($errors -join ' | ')" }
+    if ($errors.Count) { throw "RPF scan failed: $($errors -join ' | ')" }
+    if (!$rpf.AllEntries) { throw "No entries found in the archive." }
     $rpf
 }
 
@@ -32,7 +34,7 @@ function Read-Bytes($entry) {
 try { $root = Read-Archive }
 catch {
     if (!$GtaRoot -or !(Test-Path -LiteralPath (Join-Path $GtaRoot 'GTA5.exe'))) { throw }
-    Write-Warning 'Retrying RPF scan with the configured local GTA V Legacy installation.'
+    Write-Output 'Retrying RPF scan with the configured local GTA V Legacy installation.'
     [CodeWalker.GameFiles.GTA5Keys]::LoadFromPath($GtaRoot, $false, $null)
     $root = Read-Archive
 }

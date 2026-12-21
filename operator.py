@@ -3,7 +3,7 @@ import json
 import bpy
 
 from . import jobs
-from .common import get_addon_preferences, get_hashed_asset_name, show_warning_popup
+from .common import notify, get_addon_preferences, get_hashed_asset_name, show_warning_popup
 from .rebuild import rebuild
 from .selection import SCOPES
 from .visibility import (GTA_SCENE_REBUILDER_OT_hide_non_entities_props,
@@ -32,7 +32,7 @@ class GTA_SCENE_REBUILDER_OT_copy_missing(bpy.types.Operator):
         if not missing:
             return {"CANCELLED"}
         context.window_manager.clipboard = "\n".join(missing)
-        self.report({"INFO"}, f"Copied {len(missing)} names")
+        notify(self, f"Copied {len(missing)} names")
         return {"FINISHED"}
 
 

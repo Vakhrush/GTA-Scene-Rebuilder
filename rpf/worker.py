@@ -105,6 +105,9 @@ def build(plan, addon):
         bpy.types.WindowManager.gsr_report = bpy.props.StringProperty()
     warnings = plan["warnings"]
     scene = empty_scene(plan["name"])
+    if "batches" in plan:
+        from gsr_rpf_worker.rpf.library import build_library
+        return build_library(root, plan, progress)
     progress("Importing collision and archetypes")
     import_container(root / plan["bound"], scene)
     collision = next(o for o in scene.objects if o.parent is None)
