@@ -113,8 +113,12 @@ def build(plan, addon):
     collision = next(o for o in scene.objects if o.parent is None)
     for path in plan["imports"]:
         import_container(root / path, scene)
+        expected = plan.get("ytyp_sizes", {}).get(path)
+        actual = len(scene.ytyps[-1].archetypes)
+        if expected is not None and actual != expected:
+            raise RuntimeError(f"Incomplete Sollumz import of {path}: {actual} of {expected} archetypes")
     arcs = [a for y in scene.ytyps for a in y.archetypes]
-    mlo, = [a for a in arcs if a.type == "sollumz_archetype_mlo"]
+    mlo, = [a for a in arcs if a.type == "sollumz_archetype_mlo" and key(a.name) == plan["mlo_key"]]
     set_asset(mlo, collision)
     props = None
     imported, used = {}, set()
@@ -131,7 +135,7 @@ def build(plan, addon):
         if relative not in imported:
             if props is None:
                 props = ensure_scene_collection(context, PROPS_RPF_COLLECTION_NAME)
-            path = root / relative
+            path = (root / relative).resolve()
             imported[relative] = import_custom_prop(path, path.stem, props, context)
         template = imported[relative]
         if not template:
@@ -156,13 +160,13 @@ def build(plan, addon):
             if e.linked_object is None and key(e.archetype_name) in hashes:
                 e.archetype_name = hashes[key(e.archetype_name)]
         libs = ({}, records) if custom else (records, {})
-        for _ in rebuild(SimpleNamespace(), context, "Rebuild Props", libraries=libs):
+        for _ in rebuild(SimpleNamespace(), context, "Rebuild Props", libraries=libs, interior=mlo):
             pass
         counts[label] = json.loads(context.window_manager.gsr_report)["counts"].get("Linked", 0)
 
     links = {key(e.archetype_name): e.linked_object for e in mlo.entities if e.linked_object}
     for arc in arcs:
-        if arc != mlo and key(arc.name) in links:
+        if arc.type != "sollumz_archetype_mlo" and key(arc.name) in links:
             set_asset(arc, links[key(arc.name)])
     for path in plan["collisions"]:
         try:
@@ -197,6 +201,7 @@ def build(plan, addon):
         else:
             warnings.append("No unique YMAP placement. Kept local coordinates.")
     info = report_links(scene)
+    info["ytyp_sources"] = [plan["ytyp_sources"][file] for file in plan["imports"]]
     info.update(archive=plan["archive"], files=len(plan["files"]), sources=counts, animations=animations,
                 **textures, warnings=warnings,
                 unknown=plan["unknown"], resolved=plan["resolved"], placements=plan["placements"])

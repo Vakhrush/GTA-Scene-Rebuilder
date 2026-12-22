@@ -27,7 +27,8 @@ items = [
       </Item></entities></Item></entitySets></Item></archetypes></CMapTypes>"""),
     entry("props.ytyp", f"""<CMapTypes><archetypes><Item type="CBaseArchetypeDef">
       <name>{hashed("armchair")}</name><assetName>{hashed("seat_mesh")}</assetName>
-      <clipDictionary>{hashed("seat_anim")}</clipDictionary></Item></archetypes></CMapTypes>"""),
+      <clipDictionary>{hashed("seat_anim")}</clipDictionary></Item>
+      <Item type="CBaseArchetypeDef"><name>unused_prop</name></Item></archetypes></CMapTypes>"""),
     entry("data.meta", '<Data><Setting name="office_night"/><Name>armchair</Name><Flags value="0xAAAAAAAA"/></Data>'),
     entry("office_col.ybn"), entry("seat_mesh.ydr"), entry("seat_anim.ycd", "<ClipDictionary/>"),
     entry("side_table.ydr"), entry("other.ydr"),
@@ -36,6 +37,8 @@ c = catalog(items)
 with tempfile.TemporaryDirectory() as folder:
     plan = prepare(c, 0, Path(folder) / "scene", {})
     assert len(plan["imports"]) == 2
+    assert sorted(plan["ytyp_sizes"].values()) == [1, 2]
+    assert "unused_prop" in (Path(plan["output"]) / plan["imports"][1]).read_text(encoding="utf8")
     assert len(plan["animations"]) == 1
     assert plan["resolved"][hashed("office_night")] == "office_night"
     assert plan["resolved"][hashed("armchair")] == "armchair"

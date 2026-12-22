@@ -8,6 +8,8 @@ from .. import jobs, reports
 from ..common import get_addon_preferences
 from ..indexes import absolute
 from . import pipeline
+from .catalog import key as asset_key
+from .worker import set_asset
 from .hash_report import GROUPS, categorize, merge_unknown, report_for_display
 
 _pending = None
@@ -38,6 +40,9 @@ def open_generated_file(first, config):
 def merge_interior(target, source, folder, combined):
     info = json.loads(source["gsr_import"])
     offset = len(target.ytyps)
+    origins = info.get("ytyp_sources", [])
+    previous = (combined or {}).get("ytyp_sources", [])
+    indices = {}
     group = bpy.data.collections.new(source.name)
     try:
         for child in source.collection.children:
@@ -46,7 +51,24 @@ def merge_interior(target, source, folder, combined):
             group.objects.link(obj)
         # Copy stored Sollumz properties, including nested collections and ID
         # pointers, without firing selection callbacks on the active scene.
-        for ytyp in source.ytyps:
+        for i, ytyp in enumerate(source.ytyps):
+            # A single source file may itself contain several MLOs. In that
+            # case each worker needs its own MLO, but the scene needs one YTYP.
+            if i < len(origins) and origins[i] in previous:
+                index = offset - len(previous) + previous.index(origins[i])
+                dst = target.ytyps[index]
+                if [(a.name, len(a.entities)) for a in dst.archetypes] != [
+                        (a.name, len(a.entities)) for a in ytyp.archetypes]:
+                    raise ValueError(f"Inconsistent YTYP definitions for {ytyp.name}")
+                indices[i] = index
+                for old, new in zip(dst.archetypes, ytyp.archetypes):
+                    if new.asset and not old.asset:
+                        set_asset(old, new.asset)
+                    for entity, incoming in zip(old.entities, new.entities):
+                        if incoming.linked_object and not entity.linked_object:
+                            entity.linked_object = incoming.linked_object
+                continue
+            indices[i] = len(target.ytyps)
             dst = target.ytyps.add()
             for key, value in ytyp.items():
                 dst[key] = value
@@ -60,12 +82,13 @@ def merge_interior(target, source, folder, combined):
     for key in ("non_linked_archetypes", "non_linked_entities"):
         for item in info[key]:
             if "ytyp_index" in item:
-                item["ytyp_index"] += offset
+                item["ytyp_index"] = indices[item["ytyp_index"]]
     if combined is None:
         categorize(info["unknown"])
         combined = info
         combined["folders"] = []
     else:
+        combined["ytyp_sources"] = list(dict.fromkeys(previous + origins))
         for key in ("counts", "sources"):
             for name, count in info[key].items():
                 combined[key][name] = combined[key].get(name, 0) + count
@@ -82,11 +105,40 @@ def merge_interior(target, source, folder, combined):
     return combined
 
 
+def reconcile_assets(scene, start, report):
+    # Only inspect this import. Existing user YTYPs may contain edited assets.
+    arcs = [(i, j, a) for i, y in enumerate(scene.ytyps) if i >= start
+            for j, a in enumerate(y.archetypes)]
+    links = {}
+    for _, _, arc in arcs:
+        for entity in arc.entities:
+            if entity.linked_object:
+                links.setdefault(asset_key(entity.archetype_name), entity.linked_object)
+    for _, _, arc in arcs:
+        if arc.asset is None and arc.type != "sollumz_archetype_mlo":
+            obj = links.get(asset_key(arc.name))
+            if obj:
+                set_asset(arc, obj)
+    report["non_linked_archetypes"] = [
+        dict(ytyp=scene.ytyps[i].name, ytyp_index=i, archetype=arc.name, archetype_index=j)
+        for i, j, arc in arcs if not arc.asset]
+    entities = [(i, j, a, n, e) for i, j, a in arcs for n, e in enumerate(a.entities)]
+    report["non_linked_entities"] = [
+        dict(ytyp=scene.ytyps[i].name, ytyp_index=i, archetype=a.name, archetype_index=j,
+             entity_index=n, prop=e.archetype_name)
+        for i, j, a, n, e in entities if not e.linked_object]
+    report["counts"].update(ytyps=len(scene.ytyps) - start, entities=len(entities),
+                            linked_entities=len(entities) - len(report["non_linked_entities"]),
+                            mlo_archetypes=sum(a.type == "sollumz_archetype_mlo" for _, _, a in arcs))
+    scene["gsr_import"] = json.dumps(report, ensure_ascii=False)
+
+
 def display(context, results, config, operator):
     if config["current"]:
         imported = []
         combined = None
         target = context.scene
+        start = len(target.ytyps)
         for result in results:
             path = result["blend"]
             with bpy.data.libraries.load(path, link=False) as (source, dest):
@@ -107,6 +159,8 @@ def display(context, results, config, operator):
                     bpy.data.scenes.remove(scene)
         if imported:
             context.window.scene = imported[0]
+        elif combined:
+            reconcile_assets(target, start, combined)
     reports.show("RPF")
     context.window_manager.gsr_library_report = ""
     first = results[0]["blend"]

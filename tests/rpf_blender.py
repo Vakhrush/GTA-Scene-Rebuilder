@@ -76,7 +76,8 @@ for result in results:
                for e in entities)
     assert all(any(part.type == "MESH" for part in [obj, *obj.children_recursive]) for obj in objects)
     assert sum(a.asset is None for y in scene.ytyps for a in y.archetypes) == len(report["non_linked_archetypes"])
-    linked = [img for img in bpy.data.images if img.filepath.replace(chr(92), "/").startswith("//source/") and img.users]
+    linked = [img for img in bpy.data.images if img.filepath.replace(chr(92), "/").startswith(
+        ("//source/", "//../rpf/")) and img.users]
     assert len(linked) > 0
     assert all(Path(bpy.path.abspath(img.filepath)).is_file() and img.size[0] for img in linked)
     print("CHECK PASSED", len(linked), "local images", [room.timecycle for room in mlo.rooms])

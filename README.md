@@ -52,9 +52,12 @@ animation metadata to inspect their source fields. A repeated hash appears
 once with all its source files. **Copy missing resources and hashes** includes
 the category, priority, fields and candidates even for collapsed groups.
 
-Keep each MLO folder together with its source directory. Textures extracted
-from YTDs use relative paths. The importer preserves binary sources, creates
-filtered YTYP XML, and tries to import referenced YCDs as CodeWalker XML.
+Keep the entire import folder together. Its shared `rpf` directory contains
+the original model and dictionary resources, including unplaced props,
+and DDS files from external and embedded dictionaries. The importer sends
+complete YTYP XML to Sollumz. In a merged scene each shared prop YTYP is
+loaded once and its assets are checked across all imported interiors.
+The importer also tries to import referenced YCDs as CodeWalker XML.
 Imported clips may still need target bindings. The project report is saved
 in reports/import.json. The log is in reports/import.log. The parent folder
 contains the list of generated scenes in results.json.

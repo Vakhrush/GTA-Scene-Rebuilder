@@ -145,6 +145,9 @@ class Catalog:
             selected.add(j)
             pending.extend(key(n.text) for n in item.iter("archetypeName") if n.text)
 
+        # Entity references select dictionaries, never individual definitions.
+        for j in definitions:
+            definitions[j] = list(self.docs[j].findall("./archetypes/Item"))
         targets = set(refs)
         for items in definitions.values():
             for item in items:

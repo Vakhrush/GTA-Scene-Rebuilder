@@ -21,6 +21,7 @@ def prepare(catalog, index, root, config):
     bound, definitions, selected, assets, dictionaries = catalog.choose(index)
     name = safe(Path(catalog.entries[bound]["name"]).stem.removesuffix("_col"))
     plan = dict(config, name=name, output=str(root), files=[], imports=[], animations=[],
+                mlo_key=key(catalog.mlos[index][1].findtext("name")), ytyp_sources={}, ytyp_sizes={},
                 assets=assets, dictionaries=dictionaries, resolved={}, unknown={}, models={},
                 warnings=list(catalog.warnings), collisions=[], placements=[])
     root.mkdir(parents=True, exist_ok=False)
@@ -75,15 +76,14 @@ def prepare(catalog, index, root, config):
         if i not in catalog.docs or ext not in {".ytyp", ".ycd", ".ymap", ".ymf", ".ymt", ".meta", ".xml", ".rel"}:
             continue
         tree = deepcopy(catalog.docs[i])
-        if ext == ".ytyp":
-            container = tree.find("archetypes")
-            container[:] = deepcopy(definitions[i])
         restore(tree, filename)
         xml = relative + (".resolved.xml" if ext in {".meta", ".xml"} else ".xml")
         (root / xml).parent.mkdir(parents=True, exist_ok=True)
         ET.ElementTree(tree).write(root / xml, encoding="utf-8", xml_declaration=True)
         if ext == ".ytyp":
             plan["imports"].append(xml)
+            plan["ytyp_sources"][xml] = entry["path"]
+            plan["ytyp_sizes"][xml] = len(definitions[i])
         if ext == ".ycd":
             plan["animations"].append(xml)
         if ext == ".ymap":
@@ -102,3 +102,17 @@ def prepare(catalog, index, root, config):
     categorize(plan["unknown"])
     save(root / "cache/plan.json", plan)
     return plan
+
+
+def archive_resources(root, catalog):
+    files = []
+    for i, entry in enumerate(catalog.entries):
+        name = safe(entry["name"].lower())
+        ext = Path(name).suffix
+        if ext not in {".ydr", ".yft", ".ydd", ".ytd", ".ytyp"}:
+            continue
+        folder = {".ytd": "textures", ".ytyp": "archetypes"}.get(ext, "props")
+        files.append(dict(path=entry["path"], file=f"rpf/{folder}/{i}/{name}"))
+    path = root / "cache/resources.json"
+    save(path, dict(output=str(root), files=files))
+    return path

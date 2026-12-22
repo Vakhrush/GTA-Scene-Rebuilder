@@ -15,11 +15,13 @@ def resolve(name, hashes):
     return name
 
 
-def rebuild(job, context, mode, *, libraries=None):
+def rebuild(job, context, mode, *, libraries=None, interior=None):
     scene = context.scene
     wm = context.window_manager
     scope = "ALL" if libraries is not None else wm.gsr_scope
     arcs, selected_arcs, entities = selection(scene, scope)
+    if interior is not None:
+        selected_arcs, entities = [interior], list(interior.entities)
     preview = mode == "Analyze Scene"
     folder_mode = mode == "Find Missing Props"
     local = mode == "Rebuild Scene"

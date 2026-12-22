@@ -9,7 +9,7 @@ import time
 import bpy
 
 from .catalog import Catalog
-from .project import read, save, prepare
+from .project import read, save, prepare, archive_resources
 from ..indexes import absolute, read_index
 
 HERE = Path(__file__).parent
@@ -158,12 +158,32 @@ def import_library(session, context, operator):
 def build(session, indices):
     root, config, catalog = session
     results = []
+    resources = archive_resources(root, catalog)
+    originals = {item["path"]: item["file"] for item in read(resources)["files"]}
+    yield from process(command(config, resources, True), root, (0.14, "Saving complete RPF resources"))
+    shared = set()
     for number, index in enumerate(indices):
         base = 0.15 + 0.84 * number / len(indices)
         folder = root / f"MLO-{index + 1}"
         yield base, catalog.label(index)
         plan = prepare(catalog, index, folder, config)
         job = folder / "cache/plan.json"
+        plan["resources"] = str(root / "rpf")
+        plan["extract_embedded"] = number == 0
+        # Store binaries once. The per-interior resolved XML stays beside the project.
+        paths = {f["file"]: "../" + originals[f["path"]] for f in plan["files"] if f["path"] in originals}
+        plan["files"] = [f for f in plan["files"] if f["file"] not in paths]
+        plan["models"] = {h: paths[file] for h, file in plan["models"].items()}
+        if config["current"] and not config["separate_scenes"]:
+            # Each shared prop dictionary belongs to one worker in a merged import.
+            for xml in list(plan["imports"]):
+                origin = plan["ytyp_sources"][xml]
+                if origin in shared:
+                    plan["imports"].remove(xml)
+                elif not any(item.get("type") == "CMloArchetypeDef"
+                             for item in catalog.docs[int(xml.split("/")[2])].findall("./archetypes/Item")):
+                    shared.add(origin)
+        save(job, plan)
         yield from process(command(config, job, True), folder, (base, "Extracting dependencies"))
         args = [bpy.app.binary_path, "-b", "-Y", "--python-exit-code", "1",
                 "--python", str(HERE / "worker.py"), "--", str(job)]

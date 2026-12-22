@@ -15,7 +15,8 @@ MODELS = {".ydr", ".ydd", ".yft"}
 def plan_library(root, config, catalog):
     archive = Path(config["archive"])
     label = archive.parent.name if archive.stem.lower() == "dlc" else archive.stem
-    plan = dict(config, name="library", output=str(root), files=[], batches=[], warnings=list(catalog.warnings),
+    plan = dict(config, name="library", output=str(root), resources=str(root / "rpf"),
+                files=[], batches=[], warnings=list(catalog.warnings),
                 collection=("RPF · " + label)[:55])
     directories = {}
     groups = {}
@@ -27,7 +28,7 @@ def plan_library(root, config, catalog):
         if ext not in MODELS | {".ytd", ".ytyp", ".meta", ".ycd"}:
             continue
         parent = entry["path"].replace(chr(92), "/").rpartition("/")[0]
-        folder = f"source/{directories.setdefault(parent, len(directories))}"
+        folder = f"rpf/props/{directories.setdefault(parent, len(directories))}"
         plan["files"].append(dict(path=entry["path"], file=f"{folder}/{name}"))
         if ext in MODELS:
             groups.setdefault(folder, []).append(name)

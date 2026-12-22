@@ -20,7 +20,12 @@ operator = SimpleNamespace(changed=False)
 
 
 def check(scene):
-    counts = json.loads(scene["gsr_import"])["counts"]
+    report = json.loads(scene["gsr_import"])
+    counts = report["counts"]
+    origins = report.get("ytyp_sources", [])
+    assert len(origins) == len(set(origins))
+    if origins:
+        assert len(origins) == counts["ytyps"]
     entities = [e for y in scene.ytyps for a in y.archetypes for e in a.entities]
     links = [e.linked_object for e in entities if e.linked_object]
     print("CHECK", scene.name, len(entities), len(links), flush=True)
