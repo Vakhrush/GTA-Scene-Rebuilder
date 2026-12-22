@@ -91,7 +91,7 @@ def set_asset(arch, obj):
 def build(plan, addon):
     from gsr_rpf_worker.rpf.catalog import key
     from gsr_rpf_worker.rpf.textures import restore_images
-    from gsr_rpf_worker.objects import (ensure_props_gta_collection, import_custom_prop,
+    from gsr_rpf_worker.objects import (ensure_scene_collection, PROPS_RPF_COLLECTION_NAME, import_custom_prop,
                                         bind_entity, duplicate_hierarchy)
     from gsr_rpf_worker.rebuild import rebuild
     from gsr_rpf_worker.indexes import read_index
@@ -116,7 +116,7 @@ def build(plan, addon):
     arcs = [a for y in scene.ytyps for a in y.archetypes]
     mlo, = [a for a in arcs if a.type == "sollumz_archetype_mlo"]
     set_asset(mlo, collision)
-    props = ensure_props_gta_collection(context)
+    props = None
     imported, used = {}, set()
     groups = {}
     for e in mlo.entities:
@@ -129,6 +129,8 @@ def build(plan, addon):
             continue
         progress(f"Archive models {i + 1}/{len(groups)}")
         if relative not in imported:
+            if props is None:
+                props = ensure_scene_collection(context, PROPS_RPF_COLLECTION_NAME)
             path = root / relative
             imported[relative] = import_custom_prop(path, path.stem, props, context)
         template = imported[relative]
@@ -139,6 +141,8 @@ def build(plan, addon):
             obj = duplicate_hierarchy(template, props) if template in used else template
             used.add(template)
             bind_entity(entity, obj)
+    if props is not None and not props.objects and not props.children:
+        bpy.data.collections.remove(props)
     counts["Archive"] = len([e for e in mlo.entities if e.linked_object])
     for custom, label in ((True, "Custom"), (False, "GTA")):
         if not plan[label.lower()] or all(e.linked_object for e in mlo.entities):

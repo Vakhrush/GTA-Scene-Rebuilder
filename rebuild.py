@@ -135,9 +135,7 @@ def rebuild(job, context, mode, *, libraries=None):
             else:
                 job.changed = True
                 if collection is None:
-                    collection = (objects.ensure_custom_props_collection(context)
-                                  if objects.object_is_in_collection(template, objects.CUSTOM_PROPS_COLLECTION_NAME)
-                                  else objects.ensure_props_gta_collection(context))
+                    collection = objects.prop_destination(context, template)
                 if source != "Scene":
                     free[key].append(template)
                     report["Imported"] += 1

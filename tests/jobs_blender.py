@@ -13,6 +13,17 @@ addon = importlib.import_module(root.name)
 addon.register()
 jobs, indexes = addon.jobs, addon.indexes
 
+for name in ("props_rpf", "props_rpf.001", "custom_props.001", "props_gta.001"):
+    group = bpy.data.collections.new(name)
+    bpy.context.scene.collection.children.link(group)
+    obj = bpy.data.objects.new("Test template", None)
+    group.objects.link(obj)
+    assert addon.objects.prop_destination(bpy.context, obj) == group
+    bpy.data.objects.remove(obj, do_unlink=True)
+    bpy.data.collections.remove(group)
+assert "props_gta" not in bpy.data.collections
+print("CHECK prop destinations passed")
+
 
 def drain(generator):
     while True:

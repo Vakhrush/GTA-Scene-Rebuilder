@@ -5,6 +5,7 @@ import bpy
 from .common import debug, get_blender_base_name
 
 PROPS_GTA_COLLECTION_NAME = "props_gta"
+PROPS_RPF_COLLECTION_NAME = "props_rpf"
 CUSTOM_PROPS_COLLECTION_NAME = "custom_props"
 HIDDEN_PROPS_COLLECTION_NAME = "Hidden props"
 MISSING_PROPS_COLLECTION_NAME = "Missing props"
@@ -25,6 +26,15 @@ def find_layer_collection(layer_collection, collection):
 
 def ensure_props_gta_collection(context):
     return ensure_scene_collection(context, PROPS_GTA_COLLECTION_NAME)
+
+
+def prop_destination(context, template):
+    # Reuse the actual nested MLO collection, including Blender's .001 suffix.
+    for collection in template.users_collection:
+        base = get_blender_base_name(collection.name)
+        if base in (PROPS_RPF_COLLECTION_NAME, CUSTOM_PROPS_COLLECTION_NAME, PROPS_GTA_COLLECTION_NAME):
+            return collection
+    return ensure_props_gta_collection(context)
 
 
 def ensure_scene_collection(context, collection_name):

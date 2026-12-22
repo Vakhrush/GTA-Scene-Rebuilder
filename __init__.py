@@ -1,7 +1,7 @@
 bl_info = {
     "name": "GTA Scene Rebuilder",
     "author": "Bigbigdog",
-    "version": (1, 4, 0),
+    "version": (1, 4, 1),
     "blender": (5, 1, 0),
     "location": "View3D > Sidebar > GTA Tools",
     "description": "Searches for and correctly places props according to the YTYP file, restores prop names if they are hashed and the original names are available.",
